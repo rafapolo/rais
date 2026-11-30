@@ -10,6 +10,7 @@ A remuneração vai como média inteira em reais (`rem_m`) e vínculos sem remun
 
 import gzip
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -19,6 +20,11 @@ import polars as pl
 RAIZ = Path(__file__).parent
 BRUTO = RAIZ / "bruto"
 SAIDA = RAIZ.parent / "docs" / "data"
+
+def sem_cpf(nome):
+    """A razão social do MEI termina no CPF inteiro: publica mascarado (***.456.789-**)."""
+    return re.sub(r"(?<!\d)\d{3}\.?(\d{3})\.?(\d{3})-?\d{2}\s*$", r"***.\1.\2-**", nome) if nome else nome
+
 
 TIPOS = {np.uint8: "u8", np.uint16: "u16", np.uint32: "u32"}
 MEDIDAS = {"ativos": np.uint32, "adm": np.uint32, "desl": np.uint32, "rem_m": np.uint32, "rem_f": np.uint32}
@@ -123,7 +129,7 @@ def main():
     for ano in anos_emp:
         p = emp.filter(pl.col("ano") == ano).sort("ativos", descending=True)
         total += grava_json({
-            "cnpj": p["cnpj_basico"].to_list(), "nome": p["nome"].to_list(),
+            "cnpj": p["cnpj_basico"].to_list(), "nome": [sem_cpf(n) for n in p["nome"].to_list()],
             "uf": p["uf"].to_list(), "setor": p["setor"].to_list(), "secao": p["secao"].to_list(),
             "ativos": p["ativos"].to_list(), "estab": p["estab"].to_list(),
         }, SAIDA / "empresas" / f"{ano}.json.gz")
